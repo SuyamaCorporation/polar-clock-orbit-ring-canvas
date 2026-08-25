@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>極座標 クロック 軌道リング Canvas</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  body { background: #020408; color: #e2e8f0; }
+  canvas { display: block; border-radius: 50%; }
+  .theme-btn { border: 2px solid #1e293b; border-radius: 8px; padding: 6px 14px; cursor: pointer; font-size: 13px; background: #0f172a; color: #64748b; transition: all 0.2s; }
+  .theme-btn.active { color: #e2e8f0; }
+  .theme-neon.active { border-color: #7c3aed; background: #1e0a4a; }
+  .theme-pastel.active { border-color: #ec4899; background: #2d0a1a; }
+  .theme-mono.active { border-color: #94a3b8; background: #1e293b; }
+  .theme-solar.active { border-color: #f59e0b; background: #1a1000; }
+</style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-center p-4">
+<h1 class="text-3xl font-bold text-center mb-2" style="color:#7c3aed; text-shadow: 0 0 20px rgba(124,58,237,0.5);">
+  ⭕ 極座標 クロック 軌道リング
+</h1>
+<p class="text-sm text-slate-400 mb-5 text-center">時・分・秒を同心円弧で表現する極座標時計</p>
+
+<canvas id="c" width="440" height="440"></canvas>
+
+<div class="flex gap-2 mt-6 flex-wrap justify-center">
+  <button onclick="setTheme('neon')" class="theme-btn theme-neon active" id="btn-neon">💜 ネオン</button>
+  <button onclick="setTheme('pastel')" class="theme-btn theme-pastel" id="btn-pastel">🌸 パステル</button>
+  <button onclick="setTheme('mono')" class="theme-btn theme-mono" id="btn-mono">⬜ モノクロ</button>
+  <button onclick="setTheme('solar')" class="theme-btn theme-solar" id="btn-solar">☀️ ソーラー</button>
+</div>
+
+<div class="mt-4 text-xs text-slate-500 text-center">
+  外リング: 時（24h） | 中リング: 分（60） | 内リング: 秒（60）
+</div>
+
+<script>
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+const W = canvas.width, H = canvas.height;
+const CX = W/2, CY = H/2;
+
+const THEMES = {
+  neon: {
+    bg: '#020408',
+    hour: '#7c3aed',
+    min: '#2563eb',
+    sec: '#06b6d4',
+    track: 'rgba(255,255,255,0.06)',
+    text: '#c4b5fd',
+    date: '#7c3aed',
+    glow: true
+  },
+  pastel: {
+    bg: '#0d0510',
+    hour: '#f472b6',
+    min: '#a78bfa',
+    sec: '#34d399',
+    track: 'rgba(255,255,255,0.06)',
+    text: '#fbcfe8',
+    date: '#f472b6',
+    glow: false
+  },
+  mono: {
+    bg: '#0a0a0a',
+    hour: '#e2e8f0',
+    min: '#94a3b8',
+    sec: '#475569',
+    track: 'rgba(255,255,255,0.08)',
+    text: '#e2e8f0',
+    date: '#94a3b8',
+    glow: false
+  },
+  solar: {
+    bg: '#050200',
+    hour: '#f59e0b',
+    min: '#ef4444',
+    sec: '#fbbf24',
+    track: 'rgba(255,200,0,0.06)',
+    text: '#fde68a',
+    date: '#f59e0b',
+    glow: true
+  }
+};
+
+let theme = THEMES.neon;
+
+function setTheme(name) {
+  theme = THEMES[name];
+  document.querySelectorAll('.theme-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('btn-'+name).classList.add('active');
+}
+
+function drawRing(cx, cy, r, width, startAngle, endAngle, color, label, glow) {
+  // Track
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI*2);
+  ctx.strokeStyle = theme.track;
+  ctx.lineWidth = width;
+  ctx.stroke();
+
+  // Ticks
+  const ticks = label === '時' ? 24 : 60;
+  const majorEvery = label === '時' ? 6 : 5;
+  for (let i=0;i<ticks;i++) {
+    const a = (i/ticks)*Math.PI*2 - Math.PI/2;
+    const isMajor = i%majorEvery===0;
+    const inner = r - width/2 - (isMajor?8:4);
+    const outer = r + width/2 + (isMajor?2:1);
+    ctx.beginPath();
+    ctx.moveTo(cx+Math.cos(a)*inner, cy+Math.sin(a)*inner);
+    ctx.lineTo(cx+Math.cos(a)*outer, cy+Math.sin(a)*outer);
+    ctx.strokeStyle = isMajor ? 'rgba(255,255,255,0.3)' : 'rgba(255,255,255,0.1)';
+    ctx.lineWidth = isMajor ? 1.5 : 0.8;
+    ctx.stroke();
+  }
+
+  if (startAngle === endAngle) return;
+
+  // Arc
+  if (glow && theme.glow) {
+    ctx.shadowColor = color;
+    ctx.shadowBlur = 15;
+  }
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, -Math.PI/2, -Math.PI/2 + endAngle, false);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = width;
+  ctx.lineCap = 'round';
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+
+  // End cap dot
+  const ea = -Math.PI/2 + endAngle;
+  ctx.beginPath();
+  ctx.arc(cx+Math.cos(ea)*r, cy+Math.sin(ea)*r, width/2+2, 0, Math.PI*2);
+  ctx.fillStyle = color;
+  if (theme.glow) { ctx.shadowColor=color; ctx.shadowBlur=20; }
+  ctx.fill();
+  ctx.shadowBlur=0;
+
+  // Label
+  const la = -Math.PI/2 + endAngle + 0.15;
+  const lr = r + width + 10;
+  ctx.fillStyle = color;
+  ctx.font = 'bold 10px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+}
+
+function drawLabel(r, label, color) {
+  const a = -Math.PI/2 - 0.25;
+  ctx.fillStyle = color+'99';
+  ctx.font = '10px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(label, CX + Math.cos(a)*(r+22), CY + Math.sin(a)*(r+22));
+}
+
+function draw() {
+  const now = new Date();
+  const h = now.getHours(), m = now.getMinutes();
+  const s = now.getSeconds(), ms = now.getMilliseconds();
+
+  const secFrac = (s + ms/1000) / 60;
+  const minFrac = (m + secFrac) / 60;
+  const hrFrac = (h + minFrac) / 24;
+
+  ctx.fillStyle = theme.bg;
+  ctx.fillRect(0,0,W,H);
+
+  // Rings: outer=hours, middle=minutes, inner=seconds
+  const outerR = 185, midR = 145, innerR = 105;
+  const ringW = 22;
+
+  drawRing(CX,CY, outerR, ringW, 0, hrFrac*Math.PI*2, theme.hour, '時', true);
+  drawRing(CX,CY, midR,   ringW, 0, minFrac*Math.PI*2, theme.min, '分', true);
+  drawRing(CX,CY, innerR, ringW, 0, secFrac*Math.PI*2, theme.sec, '秒', true);
+
+  // Labels
+  drawLabel(outerR, '時', theme.hour);
+  drawLabel(midR, '分', theme.min);
+  drawLabel(innerR, '秒', theme.sec);
+
+  // Center circle
+  ctx.beginPath(); ctx.arc(CX,CY,62,0,Math.PI*2);
+  ctx.fillStyle = theme.bg;
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.08)'; ctx.lineWidth=1; ctx.stroke();
+
+  // Time text
+  const hh = String(h).padStart(2,'0');
+  const mm = String(m).padStart(2,'0');
+  const ss = String(s).padStart(2,'0');
+
+  if (theme.glow) { ctx.shadowColor = theme.text; ctx.shadowBlur = 12; }
+  ctx.fillStyle = theme.text;
+  ctx.font = 'bold 26px monospace';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(`${hh}:${mm}:${ss}`, CX, CY-8);
+  ctx.shadowBlur=0;
+
+  // Date
+  const dateStr = now.toLocaleDateString('ja-JP', {year:'numeric',month:'2-digit',day:'2-digit',weekday:'short'});
+  ctx.fillStyle = theme.date+'aa';
+  ctx.font = '11px sans-serif';
+  ctx.fillText(dateStr, CX, CY+18);
+
+  requestAnimationFrame(draw);
+}
+
+draw();
+</script>
+</body>
+</html>
